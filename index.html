@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Health Dashboard — Jessica Taylor (Assessment)</title>
+
+<!-- Google font -->
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+/* ---------------- Global ---------------- */
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  font-family:'Poppins',sans-serif;
+  background:#f4f7fb;color:#111;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  display:flex;flex-direction:column;
+  min-height:100vh;
+}
+
+/* Header */
+.header {
+  background: linear-gradient(90deg,#3b82f6,#06b6d4);
+  color:#fff;padding:18px 28px;
+  display:flex;justify-content:space-between;align-items:center;
+  box-shadow:0 6px 18px rgba(15,23,42,0.08);
+}
+.header .title{font-weight:600;font-size:1.15rem}
+.header .sub{opacity:.9;font-size:.9rem}
+
+/* Layout */
+.main {
+  display:grid;
+  grid-template-columns: 280px 1fr;
+  gap:20px;
+  width:100%;
+  max-width:1200px;
+  margin:26px auto;
+  padding:0 16px;
+  flex:1;
+}
+@media(max-width:880px){ .main { grid-template-columns: 1fr } }
+
+/* Sidebar */
+.sidebar{
+  background:#fff;border-radius:12px;padding:18px;
+  box-shadow:0 6px 16px rgba(15,23,42,0.06);
+  max-height:78vh;overflow:auto;
+}
+.searchBox{display:flex;gap:8px;margin-bottom:12px}
+.searchBox input{
+  flex:1;border:1px solid #eef2ff;padding:10px 12px;border-radius:10px;
+  outline:none;background:#fbfdff;
+}
+.searchBox button{
+  border:none;background:#3b82f6;color:#fff;padding:10px 12px;border-radius:10px;cursor:pointer;
+}
+.patientList{list-style:none;margin-top:8px}
+.patientList li{
+  padding:10px 10px;border-radius:8px;margin-bottom:8px;
+  cursor:pointer;background:linear-gradient(180deg,#fbfdff,#f5f9ff);
+  border:1px solid #eef6ff;
+}
+.patientList li:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(59,130,246,.08)}
+.patientList li.active{background:#3b82f6;color:white;border:1px solid rgba(255,255,255,.06)}
+
+/* Dashboard area */
+.dashboard{display:flex;flex-direction:column;gap:18px}
+.card{
+  background:#fff;border-radius:12px;padding:18px;
+  box-shadow:0 6px 16px rgba(15,23,42,0.06);
+}
+.row{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+@media(max-width:720px){ .row{grid-template-columns:1fr} }
+
+/* Info */
+.info p{margin:8px 0;color:#374151}
+.info strong{color:#0f172a}
+
+/* stat boxes */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:8px}
+@media(max-width:980px){ .stats{grid-template-columns:repeat(2,1fr)} }
+.statBox{
+  background:linear-gradient(180deg,#fbfdff,#f7f9ff);
+  padding:12px;border-radius:10px;border:1px solid #eef6ff;text-align:center;
+}
+.statBox h4{font-weight:600;color:#0f172a;margin-bottom:6px}
+.statBox p{font-weight:700;font-size:1.05rem;color:#111}
+
+/* chart sizing */
+.canvasWrap{width:100%;max-height:360px;padding-top:8px}
+canvas{width:100%!important;height:320px!important}
+
+/* spinner & loading */
+.center{display:flex;align-items:center;justify-content:center;padding:20px}
+.spinner{
+  width:36px;height:36px;border-radius:50%;
+  border:4px solid rgba(0,0,0,0.08);border-top-color:#3b82f6;
+  animation:spin 1s linear infinite;margin-right:10px;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Footer */
+.footer{background:#0f172a;color:#fff;padding:12px;text-align:center;border-radius:8px;margin:18px 16px}
+
+/* Dark mode support (optional) */
+body.dark{background:#0b1220;color:#e6eef8}
+body.dark .card, body.dark .sidebar{background:#0f1724;border:1px solid rgba(255,255,255,0.03)}
+body.dark .patientList li{background:linear-gradient(180deg,#0b1224,#0a1420);border:1px solid rgba(255,255,255,0.02)}
+body.dark .patientList li.active{background:#1462b6}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div>
+    <div class="title">Healthcare Dashboard</div>
+    <div class="sub">Assessment Demo — Jessica Taylor (Interactive)</div>
+  </div>
+  <div>
+    <button id="themeToggle" style="padding:8px 12px;border-radius:8px;border:none;cursor:pointer;background:#fff;color:#0f172a">Dark Mode</button>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="searchBox">
+      <input id="searchInput" placeholder="Search patients (e.g. Jessica)" />
+      <button id="refreshBtn" title="Reload data">↻</button>
+    </div>
+
+    <div id="loadingSidebar" class="center">
+      <div class="spinner"></div><div style="color:#64748b">Loading patients…</div>
+    </div>
+
+    <ul id="patientList" class="patientList" aria-live="polite" style="display:none"></ul>
+
+    <div style="margin-top:12px;color:#64748b;font-size:13px">Tip: Click a name to view details. If API fails, sample data is used automatically.</div>
+  </aside>
+
+  <!-- Dashboard -->
+  <section class="dashboard">
+    <div class="card info">
+      <h3>Patient Information</h3>
+      <p><strong>Name:</strong> <span id="p_name">—</span></p>
+      <p><strong>Age:</strong> <span id="p_age">—</span></p>
+      <p><strong>Gender:</strong> <span id="p_gender">—</span></p>
+      <p><strong>Phone:</strong> <span id="p_phone">—</span></p>
+      <p><strong>Email:</strong> <span id="p_email">—</span></p>
+      <p><strong>Latest Diagnosis:</strong> <span id="p_diagnosis">—</span></p>
+
+      <div class="stats" style="margin-top:14px">
+        <div class="statBox"><h4>Heart Rate</h4><p id="s_heart">— bpm</p></div>
+        <div class="statBox"><h4>Blood Pressure</h4><p id="s_bp">— / —</p></div>
+        <div class="statBox"><h4>Cholesterol</h4><p id="s_chol">— mg/dL</p></div>
+        <div class="statBox"><h4>Temperature</h4><p id="s_temp">— °C</p></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Blood Pressure Trend</h3>
+      <div class="canvasWrap"><canvas id="bpChart" aria-label="Blood Pressure Chart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <h3>Cholesterol Trend</h3>
+      <div class="canvasWrap"><canvas id="cholChart" aria-label="Cholesterol Chart"></canvas></div>
+    </div>
+  </section>
+</div>
+
+<div style="max-width:1200px;margin:16px auto;padding:0 16px;">
+  <div class="footer">© 2025 Patient Dashboard • Developed by Hayagreeva Charyulu</div>
+</div>
+
+<script>
+/* ====================
+   Full single-file dashboard
+   - Fetches API when available
+   - Falls back to sample data (so nothing is empty)
+   - Search, click to switch patients
+   - Dark mode toggle
+   ==================== */
+
+const API_URL = "https://fedskillstest.coalitiontechnologies.workers.dev/";
+
+// Sample fallback data (ensures fields never empty)
+const samplePatients = [
+  {
+    id: "sample-1",
+    name: "Jessica Taylor",
+    age: 49,
+    gender: "Female",
+    phone: "7837903793",
+    email: "jessica.taylor@gmail.com",
+    diagnosis_history: [
+      { year: 2024, diagnosis: "Hypertension", heart_rate: { value: 78 }, temperature: { value: 36.6 }, cholesterol: { value: 190 }, blood_pressure: { systolic: { value: 140 }, diastolic: { value: 90 } } },
+      { year: 2022, diagnosis: "Pre-hypertension", heart_rate: { value: 75 }, temperature: { value: 36.7 }, cholesterol: { value: 185 }, blood_pressure: { systolic: { value: 135 }, diastolic: { value: 88 } } },
+      { year: 2020, diagnosis: "Observation", heart_rate: { value: 72 }, temperature: { value: 36.6 }, cholesterol: { value: 178 }, blood_pressure: { systolic: { value: 130 }, diastolic: { value: 85 } } }
+    ]
+  },
+  {
+    id: "sample-2",
+    name: "Akshitha",
+    age: 37,
+    gender: "Female",
+    phone: "7926292722",
+    email: "aisha.khan@gmail.com",
+    diagnosis_history: [
+      { year: 2024, diagnosis: "Stable", heart_rate: { value: 72 }, temperature: { value: 36.5 }, cholesterol: { value: 160 }, blood_pressure: { systolic: { value: 125 }, diastolic: { value: 80 } } },
+      { year: 2021, diagnosis: "Checkup", heart_rate: { value: 70 }, temperature: { value: 36.6 }, cholesterol: { value: 155 }, blood_pressure: { systolic: { value: 120 }, diastolic: { value: 78 } } }
+    ]
+  },
+  {
+    id: "sample-3",
+    name: "Ravi Patel",
+    age: 52,
+    gender: "Male",
+    phone: "63862839393",
+    email: "ravi.patel@gmail.com",
+    diagnosis_history: [
+      { year: 2024, diagnosis: "High Cholesterol", heart_rate: { value: 80 }, temperature: { value: 36.7 }, cholesterol: { value: 220 }, blood_pressure: { systolic: { value: 150 }, diastolic: { value: 95 } } },
+      { year: 2019, diagnosis: "Observation", heart_rate: { value: 76 }, temperature: { value: 36.6 }, cholesterol: { value: 210 }, blood_pressure: { systolic: { value: 145 }, diastolic: { value: 92 } } }
+    ]
+  }
+];
+
+/* DOM elements */
+const patientListEl = document.getElementById('patientList');
+const loadingSidebar = document.getElementById('loadingSidebar');
+
+const p_name = document.getElementById('p_name');
+const p_age = document.getElementById('p_age');
+const p_gender = document.getElementById('p_gender');
+const p_phone = document.getElementById('p_phone');
+const p_email = document.getElementById('p_email');
+const p_diagnosis = document.getElementById('p_diagnosis');
+
+const s_heart = document.getElementById('s_heart');
+const s_bp = document.getElementById('s_bp');
+const s_chol = document.getElementById('s_chol');
+const s_temp = document.getElementById('s_temp');
+
+const bpCanvas = document.getElementById('bpChart');
+const cholCanvas = document.getElementById('cholChart');
+
+let bpChart = null, cholChart = null;
+let allPatients = []; // holds data (API or fallback)
+
+/* helpers */
+function showSpinnerSidebar(show){
+  loadingSidebar.style.display = show ? 'flex' : 'none';
+  patientListEl.style.display = show ? 'none' : 'block';
+}
+
+/* populate sidebar list */
+function renderPatientList(list){
+  patientListEl.innerHTML = '';
+  list.forEach((p, idx) => {
+    const li = document.createElement('li');
+    li.tabIndex = 0;
+    li.innerText = p.name;
+    li.addEventListener('click', ()=>{
+      document.querySelectorAll('#patientList li').forEach(x=>x.classList.remove('active'));
+      li.classList.add('active');
+      showPatient(p);
+    });
+    patientListEl.appendChild(li);
+    // Preselect first
+    if(idx===0){ li.classList.add('active'); showPatient(p); }
+  });
+}
+
+/* display patient details */
+function showPatient(p){
+  p_name.textContent = p.name || '—';
+  p_age.textContent = p.age || '—';
+  p_gender.textContent = p.gender || '—';
+  p_phone.textContent = p.phone || '—';
+  p_email.textContent = p.email || '—';
+  const latest = (p.diagnosis_history && p.diagnosis_history[0]) || {};
+  p_diagnosis.textContent = latest.diagnosis || '—';
+
+  s_heart.textContent = (latest.heart_rate && latest.heart_rate.value) ? `${latest.heart_rate.value} bpm` : '—';
+  s_bp.textContent = (latest.blood_pressure && latest.blood_pressure.systolic && latest.blood_pressure.diastolic) ? `${latest.blood_pressure.systolic.value} / ${latest.blood_pressure.diastolic.value}` : '—';
+  s_chol.textContent = (latest.cholesterol && latest.cholesterol.value) ? `${latest.cholesterol.value} mg/dL` : '—';
+  s_temp.textContent = (latest.temperature && latest.temperature.value) ? `${latest.temperature.value} °C` : '—';
+
+  // Build chart data
+  const years = (p.diagnosis_history || []).map(d => d.year || '');
+  const systolic = (p.diagnosis_history || []).map(d => (d.blood_pressure && d.blood_pressure.systolic) ? d.blood_pressure.systolic.value : null);
+  const diastolic = (p.diagnosis_history || []).map(d => (d.blood_pressure && d.blood_pressure.diastolic) ? d.blood_pressure.diastolic.value : null);
+  const chol = (p.diagnosis_history || []).map(d => (d.cholesterol ? d.cholesterol.value : null));
+
+  // Destroy previous charts
+  if(bpChart) bpChart.destroy();
+  if(cholChart) cholChart.destroy();
+
+  bpChart = new Chart(bpCanvas, {
+    type:'line',
+    data:{
+      labels: years,
+      datasets:[
+        { label:'Systolic', data:systolic, borderColor:'#ef4444', backgroundColor:'rgba(239,68,68,0.08)', fill:true, tension:0.3 },
+        { label:'Diastolic', data:diastolic, borderColor:'#2563eb', backgroundColor:'rgba(37,99,235,0.08)', fill:true, tension:0.3 }
+      ]
+    },
+    options:{ responsive:true, plugins:{legend:{position:'top'}} }
+  });
+
+  cholChart = new Chart(cholCanvas, {
+    type:'bar',
+    data:{ labels: years, datasets:[{ label:'Cholesterol', data:chol, backgroundColor:'#16a34a' }] },
+    options:{ responsive:true, plugins:{legend:{display:false}} }
+  });
+}
+
+/* search filter */
+document.getElementById('searchInput').addEventListener('input', (e)=>{
+  const q = (e.target.value||'').trim().toLowerCase();
+  const filtered = allPatients.filter(p => p.name.toLowerCase().includes(q));
+  if(filtered.length) renderPatientList(filtered);
+});
+
+/* refresh button */
+document.getElementById('refreshBtn').addEventListener('click', ()=>{ loadPatients(); });
+
+/* theme toggle */
+document.getElementById('themeToggle').addEventListener('click', (e)=>{
+  document.body.classList.toggle('dark');
+  e.target.textContent = document.body.classList.contains('dark') ? 'Light Mode' : 'Dark Mode';
+});
+
+/* main loader: try API, fallback to samplePatients */
+function loadPatients(){
+  showSpinnerSidebar(true);
+  fetch(API_URL, {cache:'no-store'})
+    .then(res=>res.json())
+    .then(data=>{
+      if(!Array.isArray(data) || data.length===0) throw new Error('No data from API');
+      allPatients = data;
+      renderPatientList(allPatients);
+      showSpinnerSidebar(false);
+    })
+    .catch(err=>{
+      console.warn('API failed, using fallback sample data.', err);
+      allPatients = samplePatients;
+      renderPatientList(allPatients);
+      showSpinnerSidebar(false);
+    });
+}
+
+/* initial load */
+loadPatients();
+</script>
+</body>
+</html>
